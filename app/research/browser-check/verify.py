@@ -66,7 +66,9 @@ def estimate(p,label):
 def phantoms(p):
  # Generate fresh analytic ellipsoids in normalized space. Ray/ellipsoid intersections, fixed +/-10 degrees.
  z,y,x=np.mgrid[:32,:32,:32]+.5-16
- for idx,(a,b,c) in enumerate([(9,7,12),(8,10,12),(11,6,12)]):
+ cases=[(a,b,c) for a in (6,8,10,12) for b in (7,9,11) for c in (10,13)]
+ scores=[]
+ for idx,(a,b,c) in enumerate(cases):
   target=(x/a)**2+(y/b)**2+(z/c)**2<=1
   v,u=(np.mgrid[:256,:256]+.5-128)*36/256
   for slot,deg in [('a',-10),('c',10)]:
@@ -82,8 +84,12 @@ def phantoms(p):
   try:
    pred=estimate(p,'phantom'+str(idx))
    dice=lambda m:round(float(2*(m&target).sum()/(m.sum()+target.sum())),4)
+   scores.append([a,b,c,dice(pred),dice(x*x+y*y+z*z<=9**2)])
    log('SYNTHETIC',idx,'nominal-grid Dice, centered sphere baseline',dice(pred),dice(x*x+y*y+z*z<=9**2))
   except Exception as e:log('PHANTOM FAILED',idx,str(e)[:130])
+ (out/'geometric-controls.json').write_text(json.dumps(scores))
+ assert len(scores)==len(cases), 'Missing geometric controls'
+ log('GEOMETRIC ONLY',len(scores),'mean Dice vs sphere',np.mean(scores,axis=0)[3:].tolist(),'wins',sum(r[3]>r[4] for r in scores))
 def procad(browser):
  root='https://huggingface.co/spaces/minagayid/procad-tooth-shape-research/resolve/b7a4e18a1c96f9e8a2b140b362b843f1e512a92a/'
  for path in ['original/assets','overlay/assets']:Path(path).mkdir(parents=True,exist_ok=True)
@@ -148,11 +154,37 @@ def live(browser):
  assert any('projection-guard.mjs' in u for u in urls)
  log('LIVE ONNX PASS')
  p.screenshot(path=out/'live.png',full_page=True)
+ phantoms(p)
+ p.close()
+
+def mobile_search(browser):
+ # Public, read-only navigation with a fresh cache. Do not submit any searches.
+ for w in [360,390]:
+  samples=[]
+  for _ in range(3):
+   context=browser.new_context(viewport={'width':w,'height':800},is_mobile=True,has_touch=True)
+   try:
+    page=context.new_page()
+    dev=context.new_cdp_session(page)
+    dev.send('Network.enable')
+    dev.send('Network.setCacheDisabled',{'cacheDisabled':True})
+    dev.send('Network.emulateNetworkConditions',dict(offline=False,latency=80,downloadThroughput=500000,uploadThroughput=125000))
+    assert page.goto(sites['innovator'],timeout=45000).ok
+    page.locator('textarea').first.wait_for(timeout=15000)
+    page.wait_for_timeout(1200)
+    sample=page.evaluate('''()=>{const n=performance.getEntriesByType("navigation")[0];return [n.responseStart,n.loadEventEnd,performance.getEntriesByName("first-contentful-paint")[0].startTime,document.documentElement.scrollWidth,performance.getEntriesByType("resource").length]}''')
+    log('MOBILE',w,'ttfb/load/fcp/width/resources',sample)
+    assert sample[3]<=w
+    samples.append(sample)
+   finally:context.close()
+  log('MOBILE MEDIAN',w,np.median(samples,axis=0).tolist())
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'))
  try:
   if os.getenv('ISOLATED')=='1':procad(browser)
-  else:live(browser)
+  else:
+   live(browser)
+   mobile_search(browser)
  finally:
   if os.getenv("MOBILE")=="1":mobile(browser)
   browser.close()
