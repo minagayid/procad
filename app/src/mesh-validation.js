@@ -5,7 +5,7 @@ export const MESH_WELD_TOLERANCE_MM = 0.00008;
 /** Engineering mesh checks only: this does not test anatomy, fit, or milling suitability. */
 export function inspectClosedMesh(geometry) {
   const source = geometry?.attributes?.position;
-  if (!source || source.count < 3 || source.count % 3 !== 0 && !geometry.index) {
+  if (!source || source.itemSize !== 3 || !Number.isInteger(source.count) || source.count < 3 || source.count % 3 !== 0 && !geometry.index) {
     return { closed: false, edges: 0, open: 0, nonManifold: 0, components: 0, degenerate: 0, invalid: 1, inconsistentWinding: 0, signedVolumeMm3: 0 };
   }
 
@@ -24,6 +24,9 @@ export function inspectClosedMesh(geometry) {
   const sourceIndexCount = sourceIndices?.count ?? source.count;
   for (let i = 0; i < sourceIndexCount; i++) {
     const sourceIndex = sourceIndices ? sourceIndices.getX(i) : i;
+    if (!Number.isInteger(sourceIndex) || sourceIndex < 0 || sourceIndex >= source.count) {
+      return { closed: false, edges: 0, open: 0, nonManifold: 0, components: 0, degenerate: 0, invalid: 1, inconsistentWinding: 0, signedVolumeMm3: 0 };
+    }
     const x = source.getX(sourceIndex), y = source.getY(sourceIndex), z = source.getZ(sourceIndex);
     const key = `${Math.round(x / MESH_WELD_TOLERANCE_MM)}:${Math.round(y / MESH_WELD_TOLERANCE_MM)}:${Math.round(z / MESH_WELD_TOLERANCE_MM)}`;
     let weldedIndex = vertexByKey.get(key);
