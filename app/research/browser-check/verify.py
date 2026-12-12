@@ -23,7 +23,7 @@ def mobile(browser):
      res=p.goto(url,wait_until='load',timeout=25000)
      assert res.ok, res.status
      p.locator('body').wait_for()
-     p.wait_for_timeout(900)
+     p.wait_for_timeout(1200)
      data=p.evaluate("""()=>{const n=performance.getEntriesByType('navigation')[0];return [innerWidth,document.documentElement.scrollWidth,Math.round(n.loadEventEnd),performance.getEntriesByType('resource').length,document.querySelectorAll('a button').length,document.body.innerText.length]}""")
      assert data[-1]>80,data
      timings.append(data[2])
@@ -97,7 +97,7 @@ def procad(browser):
  requests=[]
  p.on('request',lambda r:requests.append(r.url))
  for f in ['assets/procad.js','projection-guard.mjs']:
-  p.route(space+'/'+f,lambda route,f=f:route.fulfill(path='overlay/'+f,content_type='application/javascript'))
+  p.route(space+'/'+f,lambda route,request,f=f:route.fulfill(path='overlay/'+f,content_type='application/javascript'))
  p.goto(space,timeout=45000)
  p.locator('#sample').click()
  p.wait_for_function("()=>document.querySelector('#status').innerText.includes('example loaded')",timeout=30000)
