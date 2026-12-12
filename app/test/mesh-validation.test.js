@@ -70,3 +70,16 @@ test('rejects non-finite coordinates', () => {
   assert.equal(result.closed, false);
   assert.equal(result.invalid, 1);
 });
+
+test('rejects invalid indices before welding vertices', () => {
+  for (const index of [4, -1, 1.5, NaN]) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(tetraPoints.flat(), 3));
+    geometry.setIndex(new THREE.Float32BufferAttribute([0, 1, index], 1));
+    const result = inspectClosedMesh(geometry);
+    geometry.dispose();
+    assert.equal(result.closed, false);
+    assert.equal(result.invalid, 1);
+    assert.equal(result.edges, 0);
+  }
+});
