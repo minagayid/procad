@@ -1,0 +1,25 @@
+name: Research browser verification
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['app/research/browser-check/**', '.github/workflows/research-browser.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install playwright==1.55.0 Pillow==11.3.0 numpy==2.2.6
+      - run: python3 -u verify.py
+        working-directory: app/research/browser-check
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-results
+          path: app/research/browser-check/results/
+          retention-days: 5
