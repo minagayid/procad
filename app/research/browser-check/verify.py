@@ -126,7 +126,29 @@ def procad(browser):
  p.wait_for_function("()=>document.querySelector('#status').innerText.includes('Duplicate')",timeout=8000)
  assert p.locator('#download').is_disabled()
  log('DUPLICATE PASS')
+def live(browser):
+ p=browser.new_page(viewport={'width':390,'height':844},is_mobile=True)
+ p.on('pageerror',lambda e:log('LIVE ERROR',str(e)[:150]))
+ urls=[]
+ p.on('request',lambda r:urls.append(r.url))
+ p.goto(space,timeout=45000)
+ assert 'Historical benchmark' in p.locator('body').inner_text()
+ p.locator('#sample').click()
+ p.wait_for_function("()=>!document.querySelector('#sample').disabled",timeout=30000)
+ log('LIVE SAMPLE',p.locator('#status').inner_text())
+ assert not any('0058.3.tif' in u for u in urls)
+ assert not p.locator('#reconstruct').is_disabled()
+ with p.expect_response(lambda r:r.url.endswith('/model.onnx'),timeout=60000) as model:
+  estimate(p,'live')
+ assert hashlib.sha256(model.value.body()).hexdigest()=='85b36c1e88b8113ee7cd3335b5bbc6b37733f498a3b3001cb5620e8c13cbb22e'
+ assert any('projection-guard.mjs' in u for u in urls)
+ log('LIVE ONNX PASS')
+ p.screenshot(path=out/'live.png',full_page=True)
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'))
- try:procad(browser)
- finally:browser.close()
+ try:
+  if os.getenv('ISOLATED')=='1':procad(browser)
+  else:live(browser)
+ finally:
+  mobile(browser)
+  browser.close()
