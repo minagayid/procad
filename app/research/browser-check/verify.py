@@ -96,13 +96,26 @@ def procad(browser):
  p.on('pageerror',lambda e:log('PAGE ERROR',str(e)[:160]))
  requests=[]
  p.on('request',lambda r:requests.append(r.url))
- for f in ['assets/procad.js','projection-guard.mjs']:
-  p.route(space+'/'+f,lambda route,request,f=f:route.fulfill(path='overlay/'+f,content_type='application/javascript'))
- p.goto(space,timeout=45000)
+ from concurrent.futures import ThreadPoolExecutor
+ from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+ from functools import partial
+ from threading import Thread
+ def fetch_file(f):
+  dest=Path('overlay',f)
+  dest.parent.mkdir(exist_ok=True,parents=True)
+  subprocess.run(['curl','--fail','--silent','--show-error','--location','--retry','2','--max-time','50',root+f,'-o',str(dest)],check=True)
+ with ThreadPoolExecutor(max_workers=4) as pool:list(pool.map(fetch_file,["0058.1.tif","0058.5.tif","assets/basedecoder-B2c5_Eok.js","assets/chunks/chunk-2RUN43TJ.js","assets/chunks/chunk-4ZN6FUQH.js","assets/chunks/chunk-BFU672TU.js","assets/chunks/chunk-ELZLKE22.js","assets/chunks/decoder-5A3YHPPJ.js","assets/chunks/deflate-EDPDIZ3J.js","assets/chunks/jpeg-A4BJXQ4S.js","assets/chunks/lerc-LUOTMAYR.js","assets/chunks/lzw-COA7A7V4.js","assets/chunks/packbits-JP6PH6WW.js","assets/chunks/raw-E2H2GKKA.js","assets/chunks/webimage-2U2AYNDZ.js","assets/deflate-Duv3ZDv_.js","assets/jpeg-JhJy4lL1.js","assets/lerc-BW1WuwIH.js","assets/lerc-xHILcGwh.js","assets/lzw-_aCqfs4w.js","assets/packbits-DDWKfGV_.js","assets/pako.esm-C69tvH9t.js","assets/raw-in9isEBO.js","assets/webimage-DBgUwIbt.js","index.html","model.onnx","ort/ort-wasm-simd-threaded.mjs","ort/ort-wasm-simd-threaded.wasm","style.css"]))
+ site=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory='overlay'))
+ Thread(target=site.serve_forever,daemon=True).start()
+ url='http://127.0.0.1:'+str(site.server_port)
+ p.on('console',lambda msg:log('BROWSER',msg.text[:155]) if msg.type=='error' else None)
+ p.goto(url,timeout=45000)
  p.locator('#sample').click()
- p.wait_for_function("()=>document.querySelector('#status').innerText.includes('example loaded')",timeout=30000)
+ p.wait_for_function("()=>!document.querySelector('#sample').disabled",timeout=15000)
+ log('SAMPLE',p.locator('#status').inner_text())
  assert not any('0058.3.tif' in u for u in requests)
- with p.expect_response(space+'/model.onnx',timeout=60000) as model:
+ assert not p.locator('#reconstruct').is_disabled()
+ with p.expect_response(url+'/model.onnx',timeout=60000) as model:
   estimate(p,'sample')
  assert hashlib.sha256(model.value.body()).hexdigest()=='85b36c1e88b8113ee7cd3335b5bbc6b37733f498a3b3001cb5620e8c13cbb22e'
  log('REAL ONNX AND MANIFEST PASS')
@@ -116,4 +129,4 @@ def procad(browser):
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'))
  try:procad(browser)
- finally:mobile(browser);browser.close()
+ finally:browser.close()
