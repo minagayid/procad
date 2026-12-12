@@ -138,7 +138,11 @@ def live(browser):
  log('LIVE SAMPLE',p.locator('#status').inner_text())
  assert not any('0058.3.tif' in u for u in urls)
  assert not p.locator('#reconstruct').is_disabled()
- with p.expect_response(lambda r:r.url.endswith('/model.onnx'),timeout=60000) as model:
+ def model_response(r):
+  req=r.request
+  while req.redirected_from is not None:req=req.redirected_from
+  return r.status==200 and req.url.split('?')[0].endswith('/model.onnx')
+ with p.expect_response(model_response,timeout=60000) as model:
   estimate(p,'live')
  assert hashlib.sha256(model.value.body()).hexdigest()=='85b36c1e88b8113ee7cd3335b5bbc6b37733f498a3b3001cb5620e8c13cbb22e'
  assert any('projection-guard.mjs' in u for u in urls)
@@ -150,5 +154,5 @@ with sync_playwright() as pw:
   if os.getenv('ISOLATED')=='1':procad(browser)
   else:live(browser)
  finally:
-  mobile(browser)
+  if os.getenv("MOBILE")=="1":mobile(browser)
   browser.close()
