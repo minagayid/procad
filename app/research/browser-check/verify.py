@@ -127,6 +127,8 @@ def procad(browser):
  log('REAL ONNX AND MANIFEST PASS')
  p.screenshot(path=out/'sample.png',full_page=True)
  phantoms(p)
+ from molar import controls
+ controls(p,estimate,log)
  p.locator('#view-c').set_input_files('a.png')
  p.locator('#reconstruct').click()
  p.wait_for_function("()=>document.querySelector('#status').innerText.includes('Duplicate')",timeout=8000)
@@ -155,6 +157,8 @@ def live(browser):
  log('LIVE ONNX PASS')
  p.screenshot(path=out/'live.png',full_page=True)
  phantoms(p)
+ from molar import controls
+ controls(p,estimate,log)
  p.close()
 
 def mobile_search(browser):
