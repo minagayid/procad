@@ -1,0 +1,52 @@
+name: Publish tested ProCAD research viewer
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app/research/space-source/**'
+      - '.github/workflows/publish-research-space.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: procad-research-space-main
+  cancel-in-progress: false
+jobs:
+  verify-and-publish:
+    if: github.repository == 'minagayid/procad' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: app/research/space-source
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build with pinned Rust and JavaScript dependencies
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --target wasm32-unknown-unknown
+          npm ci --no-audit --no-fund
+          rustc +1.100.1 --edition 2021 --test rust/mesh_guard.rs -o "$RUNNER_TEMP/mesh-guard-tests"
+          "$RUNNER_TEMP/mesh-guard-tests"
+          rustup run 1.100.1 npm run build
+          node --test tests/*.test.mjs
+      - name: Publish only reviewed web assets using short-lived Hugging Face credentials
+        env:
+          HF_OIDC_RESOURCE: spaces/minagayid/procad-tooth-shape-research
+          HF_HUB_DISABLE_TELEMETRY: '1'
+        run: |
+          python -m pip install 'huggingface_hub==1.19.0'
+          live_head="$(git ls-remote https://github.com/minagayid/procad.git refs/heads/main | cut -f1)"
+          test "$live_head" = "$GITHUB_SHA"
+          set +x
+          HF_TOKEN="$(hf auth token)" python publish.py
