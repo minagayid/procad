@@ -19,11 +19,18 @@ const fixtures={
 for(const [name,load] of Object.entries(fixtures)) test(name,()=>{
   const q=load();
   const th=name.includes('random')?.2:0;
-  assert.deepEqual(rebuild(q,th),surfaceFromLogits(q,th));
+  const result=rebuild(q,th), expected=surfaceFromLogits(q,th);
+  assert.deepEqual(result,{points:Float64Array.from(expected.points),indices:Uint32Array.from(expected.indices),occupied:expected.occupied});
 });
 test('empty and invalid grids preserve errors',()=>{
   for(const q of [new Float32Array(N),new Float32Array(N-1)]){
     let expected;try{surfaceFromLogits(q);}catch(e){expected=e.message;}
     assert.throws(()=>rebuild(q),{message:expected});
   }
+});
+
+test('retains stable typed mesh data through consecutive reallocations',()=>{
+  const a=rebuild(fixtures['corner singleton']()), copy={points:a.points.slice(),indices:a.indices.slice(),occupied:a.occupied};
+  rebuild(fixtures.checkerboard());
+  assert.deepEqual(a,copy);
 });

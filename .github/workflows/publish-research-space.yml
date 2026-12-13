@@ -39,7 +39,7 @@ jobs:
           rustc +1.100.1 --edition 2021 --test rust/mesh_guard.rs -o "$RUNNER_TEMP/mesh-guard-tests"
           "$RUNNER_TEMP/mesh-guard-tests"
           rustup run 1.100.1 npm run build
-          node --test tests/*.test.mjs
+          node --test checks/*-check.mjs
       - name: Publish only reviewed web assets using short-lived Hugging Face credentials
         env:
           HF_OIDC_RESOURCE: spaces/minagayid/procad-tooth-shape-research

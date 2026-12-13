@@ -6,9 +6,9 @@ export function rustSurfaceFromInstance(instance) {
     new Float64Array(memory.buffer,start,logits.length).set(logits);
     const occupied=rebuild_export(threshold);
     if (!occupied) throw Error("The checkpoint produced an empty volume.");
-    // Rebuild may grow memory. Read the buffers only after rebuild, copy exact JS Array<number> outputs.
-    const points=Array.from(new Float64Array(memory.buffer,points_offset(),points_len()));
-    const indices=Array.from(new Uint32Array(memory.buffer,indices_offset(),indices_len()));
+    // Rebuild may grow memory. Read the buffers only after rebuild, copy typed arrays to keep the exact precision without sharing mutable WASM memory.
+    const points=new Float64Array(memory.buffer,points_offset(),points_len()).slice();
+    const indices=new Uint32Array(memory.buffer,indices_offset(),indices_len()).slice();
     return {points,indices,occupied};
   };
 }
