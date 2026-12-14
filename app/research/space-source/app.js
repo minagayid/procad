@@ -200,7 +200,7 @@ sample.addEventListener("click", async () => {
     for (const id of ["pixel-spacing", "sdd", "sod"]) byId(id).value = "";
     status.textContent = "Example loaded. Reload after changing protocols.";
   } catch (error) {
-    status.textContent = error.message;
+    status.textContent = "Could not load the example files.";
   } finally {
     busy = false;
     updateControls();

@@ -8,3 +8,10 @@
 
 .viewer-install{display:inline-block;margin-top:.5rem;padding:.6rem .8rem;border:1px solid currentColor;border-radius:.5rem;color:#265c43;font-weight:700;text-underline-offset:.2em}
 .viewer-install:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+
+/* Numbers retain their sign order within the Arabic layout. */
+html[dir=rtl] .disclosure{border-left:0;border-right:3px solid #87aa84}
+html[dir=rtl] .input-column{border-right:0;border-inline-end:1px solid #e5ebe4}
+html[dir=rtl] .meta-grid input[type=number]{direction:ltr;text-align:start}
+@media(max-width:840px){html[dir=rtl] .input-column{border-inline-end:0}}
+@media(max-width:550px){.top{height:auto;min-height:64px;padding-block:10px}.language-picker{max-width:100%}}
