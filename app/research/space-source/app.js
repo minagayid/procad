@@ -1,3 +1,4 @@
+import {createRenderScheduler} from './render-scheduler.mjs';
 import {validateMeshForExport} from './mesh-guard.mjs';
 import {rebuildMeshInRust} from './surface-rebuild.mjs';
 import {validateProjections,checkSurface} from './projection-guard.mjs';
@@ -26,7 +27,25 @@ preset3?.addEventListener('click', () => applyPreset(3));
 ort.env.wasm.numThreads=1; ort.env.wasm.wasmPaths = new URL('./ort/', document.baseURI).href;
 const canvas=byId('scene'); let renderer=null; try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace}catch(_){byId('viewer-instructions').textContent='Static preview · interactive rotation needs WebGL'}
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(35,1,.01,30);camera.position.set(1.5,1.1,2.4);const controls=renderer?new OrbitControls(camera,canvas):null;if(controls){controls.enableDamping=true;controls.minDistance=1;controls.maxDistance=6}scene.add(new THREE.AmbientLight(0xffffff,2));const light=new THREE.DirectionalLight(0xffffff,2.4);light.position.set(2,4,4);scene.add(light);const rim=new THREE.DirectionalLight(0xb7d8b8,1.4);rim.position.set(-3,0,-2);scene.add(rim);
-function resize(){if(!renderer)return;const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(canvas);function animate(){requestAnimationFrame(animate);controls?.update();renderer.render(scene,camera)}if(renderer)animate();
+const invalidate = renderer ? createRenderScheduler(window.requestAnimationFrame.bind(window), () => {
+  // Damping emits change while the camera moves, so it schedules only the next needed frame.
+  controls.update();
+  renderer.render(scene, camera);
+}) : () => {};
+function resize() {
+  if (!renderer) return;
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w,h,false);
+  camera.aspect=w/h;
+  camera.updateProjectionMatrix();
+  invalidate();
+}
+if (renderer) {
+  controls.addEventListener('change', invalidate);
+  new ResizeObserver(resize).observe(canvas);
+  resize();
+}
 function drawFallback(surface){const width=canvas.clientWidth||480,height=canvas.clientHeight||400;canvas.width=width;canvas.height=height;const ctx=canvas.getContext('2d');if(!ctx)return;ctx.clearRect(0,0,width,height);const p=surface.points,triangles=[],project=i=>{const x=p[i*3],y=p[i*3+1],z=p[i*3+2];return[width/2+(x-z)*width*.32,height/2-(y-(x+z)*.3)*height*.55,x+z+y*.2]};for(let i=0;i<surface.indices.length;i+=3){const a=project(surface.indices[i]),b=project(surface.indices[i+1]),c=project(surface.indices[i+2]);triangles.push({a,b,c,depth:(a[2]+b[2]+c[2])/3})}triangles.sort((a,b)=>a.depth-b.depth);for(const t of triangles){ctx.beginPath();ctx.moveTo(t.a[0],t.a[1]);ctx.lineTo(t.b[0],t.b[1]);ctx.lineTo(t.c[0],t.c[1]);ctx.closePath();ctx.fillStyle='#eee9d9';ctx.strokeStyle='#d7d1c0';ctx.lineWidth=.35;ctx.fill();ctx.stroke()}}
 async function decode(buffer){
  try{
@@ -146,6 +165,7 @@ function clearResult() {
     rendered.geometry.dispose();
     rendered.material.dispose();
     rendered = null;
+    invalidate();
   } else if (!renderer) {
     canvas.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height);
   }

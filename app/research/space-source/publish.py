@@ -12,7 +12,9 @@ MARKER = "github-release.json"
 BASELINE = "b887a43f879c23db122178ac2d637e9984bfaf7c"
 LEGACY_SOURCES = ("app.js", "build.mjs", "mesh-guard.mjs", "surface-rebuild.mjs", "rust/mesh_guard.rs", "rust/surface_rebuild.rs")
 UI = ("index.html", "style.css", "viewer-language.mjs")
-SOURCES = LEGACY_SOURCES + UI
+PRE_SCHEDULER_SOURCES = LEGACY_SOURCES + UI
+SOURCES = PRE_SCHEDULER_SOURCES + ("render-scheduler.mjs",)
+SCHEDULER_MIGRATION_FROM = "8a5042fec6f5a749d63cb88272119d55a37168b1"
 INITIAL_UI_REVISION = "b0e88288850dab590f277d3a28f73452d0f3794c"
 INITIAL_UI_DIGEST = {
     "index.html": "20cfffacda95ed8a976aacbf637b58a6600b5390e094a1074482c4649a6df908",
@@ -46,6 +48,8 @@ def publish():
         if any(digest(current_path(name)) != expected for name, expected in INITIAL_UI_DIGEST.items()):
             raise RuntimeError("The initial Space UI differs from the reviewed baseline")
         expected_sources = LEGACY_SOURCES
+    elif current == SCHEDULER_MIGRATION_FROM:
+        expected_sources = PRE_SCHEDULER_SOURCES
     else:
         expected_sources = SOURCES
     if current != BASELINE:
