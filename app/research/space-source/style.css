@@ -5,3 +5,6 @@
 .language-picker{display:inline-flex;align-items:center;gap:.35rem;white-space:nowrap}
 .language-picker select{margin:0;width:auto;min-width:0}
 @media(max-width:550px){.top{flex-wrap:wrap;gap:.65rem}.language-picker{margin-inline-start:auto}}
+
+.viewer-install{display:inline-block;margin-top:.5rem;padding:.6rem .8rem;border:1px solid currentColor;border-radius:.5rem;color:#265c43;font-weight:700;text-underline-offset:.2em}
+.viewer-install:focus-visible{outline:2px solid currentColor;outline-offset:3px}
