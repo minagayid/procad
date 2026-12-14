@@ -10,7 +10,14 @@ ROOT = Path(__file__).resolve().parent
 REPO = "minagayid/procad-tooth-shape-research"
 MARKER = "github-release.json"
 BASELINE = "b887a43f879c23db122178ac2d637e9984bfaf7c"
-SOURCES = ("app.js", "build.mjs", "mesh-guard.mjs", "surface-rebuild.mjs", "rust/mesh_guard.rs", "rust/surface_rebuild.rs")
+LEGACY_SOURCES = ("app.js", "build.mjs", "mesh-guard.mjs", "surface-rebuild.mjs", "rust/mesh_guard.rs", "rust/surface_rebuild.rs")
+UI = ("index.html", "style.css", "viewer-language.mjs")
+SOURCES = LEGACY_SOURCES + UI
+INITIAL_UI_REVISION = "b0e88288850dab590f277d3a28f73452d0f3794c"
+INITIAL_UI_DIGEST = {
+    "index.html": "20cfffacda95ed8a976aacbf637b58a6600b5390e094a1074482c4649a6df908",
+    "style.css": "07c0f4d9c34aa39f471f54ca15630f67c0195051b95b36047db4d4a070bfb87b",
+}
 ASSETS = ("assets/procad.js", "assets/procad.js.LEGAL.txt", "assets/mesh-guard.wasm", "assets/surface-rebuild.wasm")
 
 def digest(path):
@@ -33,11 +40,19 @@ def publish():
         raise RuntimeError("Unable to pin current Space revision")
     def current_path(name):
         return Path(hf_hub_download(REPO, name, repo_type="space", revision=current, token=token))
+    if current == BASELINE:
+        raise RuntimeError("Restore the previously verified intermediate Space release before migrating UI")
+    if current == INITIAL_UI_REVISION:
+        if any(digest(current_path(name)) != expected for name, expected in INITIAL_UI_DIGEST.items()):
+            raise RuntimeError("The initial Space UI differs from the reviewed baseline")
+        expected_sources = LEGACY_SOURCES
+    else:
+        expected_sources = SOURCES
     if current != BASELINE:
         previous = json.loads(current_path(MARKER).read_text())
         declared = previous.get("files", {})
         if (previous.get("owner") != "minagayid/procad" or previous.get("schema") != 1
-                or not declared or len(declared) > 35 or not set(SOURCES + ASSETS).issubset(declared)
+                or not declared or len(declared) > 35 or not set(expected_sources + ASSETS).issubset(declared)
                 or any(not allowed(name) or digest(current_path(name)) != sha for name, sha in declared.items())):
             raise RuntimeError("Space has changes outside the last verified GitHub bundle; stop before overwrite")
     candidates = sorted(set(SOURCES + ASSETS) | {
